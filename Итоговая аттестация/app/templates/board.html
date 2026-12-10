@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "ui.html" import status_badge %}
+{% block title %}Плата {{ board.serial }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <div class="breadcrumb"><a href="{{ url_for('dashboard') }}">Риски доработки</a> <b>/</b> <a href="{{ url_for('queue', **return_filters) }}">Очередь</a> <b>/</b> Паспорт платы</div>
+    <h1 class="serial-title">{{ board.serial }}</h1>
+    <p>Партия <a class="text-link inline" href="{{ url_for('queue', batch=board.batch, status='marked') }}">{{ board.batch }}</a> <span class="separator">/</span> Изделие {{ board.product }} <span class="separator">/</span> Версия {{ board.version }}</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('queue', **return_filters) }}">{{ icon('back', 17) }} Вернуться в очередь</a>
+</header>
+
+<section class="stats board-stats" aria-label="Прогноз по плате">
+  <div class="stat"><span class="stat-icon">{{ icon('quality', 18) }}</span><div><span class="stat-label">Балл риска</span><strong>{{ board.risk|dec(3) }}</strong></div></div>
+  <div class="stat"><span class="stat-icon">{{ icon('queue', 18) }}</span><div><span class="stat-label">Место в общей очереди</span><strong>{{ board.rank }}</strong></div></div>
+  <div class="stat"><span class="stat-icon">{{ icon('calendar', 18) }}</span><div><span class="stat-label">Время прогноза, UTC</span><strong class="stamp">{{ board.stamp.strftime('%d.%m.%Y %H:%M') }}</strong></div></div>
+</section>
+
+<div class="detail-grid">
+  {% include "why.html" %}
+  <div class="board-side">
+  <section class="panel detail review-panel" aria-labelledby="review-title">
+    <div class="detail-heading"><h2 id="review-title">Дополнительная проверка</h2>{{ status_badge(status, status_names) }}</div>
+    {% if status == 'pending' %}
+      <p>Возьмите плату в работу, когда готовы провести дополнительный осмотр по действующему чеклисту.</p>
+    {% elif status == 'working' %}
+      <p>По окончании выберите результат осмотра. При необходимости укажите позицию компонента и переданное действие.</p>
+    {% elif status == 'reviewed' %}
+      <p>Результат сохранён {{ review.updated_at[:16]|replace('T', ' ') }} UTC.</p>
+      <dl class="facts recorded">
+        <div><dt>Результат осмотра</dt><dd>{{ outcome_names[review.outcome] }}</dd></div>
+        {% if review.note %}<div><dt>Комментарий</dt><dd>{{ review.note }}</dd></div>{% endif %}
+      </dl>
+    {% else %}
+      <p>Плата не входит в дополнительную очередь по оценке модели. Дальнейшие операции определяются её маршрутом в MES.</p>
+    {% endif %}
+
+    {% if board.marked %}
+    <form method="post" class="review-form" action="{{ url_for('save_review', serial=board.serial, **return_filters) }}">
+      <input type="hidden" name="token" value="{{ review_token }}">
+      <input type="hidden" name="expected" value="{{ status }}">
+      {% if status == 'working' %}
+      <div class="field"><label for="outcome">Результат осмотра</label><select name="outcome" id="outcome" required>
+        <option value="">Выберите результат</option>
+        {% for key, label in outcome_names.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select></div>
+      <div class="field"><label for="note">Комментарий <span class="muted">(по желанию)</span></label>
+        <textarea id="note" name="note" rows="3" maxlength="400" placeholder="Например, передано в ОТК"></textarea></div>
+      <div class="form-actions"><button type="submit" class="button primary" name="status" value="reviewed">Сохранить результат {{ icon('check', 17) }}</button>
+        <button type="submit" class="button quiet" name="status" value="pending" formnovalidate>Вернуть в очередь</button></div>
+      {% else %}
+      <div class="form-actions"><button type="submit" class="button {{ 'primary' if status == 'pending' else 'secondary' }}" name="status" value="working">
+        {{ 'Взять в работу' if status == 'pending' else 'Открыть проверку повторно' }} {{ icon('next', 16) }}
+      </button></div>
+      {% endif %}
+    </form>
+    {% endif %}
+    <p class="review-foot">{{ icon('info', 17) }} <span>Отметка относится к дополнительному осмотру. Решение о наряде оформляется по правилам производства.</span></p>
+  </section>
+  <section class="panel detail">
+    <div class="detail-heading"><h2>Первый цикл АОИ</h2><span class="status {{ 'pending' if board.ng else 'reviewed' }}">{{ 'Была попытка NG' if board.ng else 'Без попыток NG' }}</span></div>
+    <p class="muted">Сведения, доступные к моменту прогноза. Балл используется, чтобы упорядочить платы для проверки.</p>
+    <dl class="facts">
+      <div><dt>Замечаний АОИ</dt><dd>{{ board.defects }}</dd></div>
+      <div><dt>Затронутых позиций</dt><dd>{{ board.positions }}</dd></div>
+      <div><dt>Пайка</dt><dd>{{ board.solder }}</dd></div>
+      <div><dt>Отсутствие компонента</dt><dd>{{ board.missing }}</dd></div>
+      <div><dt>Смещение компонента</dt><dd>{{ board.shift }}</dd></div>
+      <div><dt>Перемычка</dt><dd>{{ board.bridge }}</dd></div>
+    </dl>
+    <details class="context"><summary>Условия производства</summary>
+      <dl class="facts">
+        <div><dt>Длительность цикла</dt><dd>{{ board.seconds|dec(1) }} сек</dd></div>
+        <div><dt>Ошибки питателей до прогноза</dt><dd>{{ board.feeder }}</dd></div>
+        <div><dt>Недавняя переналадка</dt><dd>{{ 'Да' if board.changeover else 'Нет' }}</dd></div>
+        <div><dt>Предыдущих плат в партии</dt><dd>{{ board.previous }}</dd></div>
+        <div><dt>Доля NG среди предыдущих</dt><dd>{{ board.previous_ng|pct if board.previous else 'Нет истории' }}</dd></div>
+      </dl>
+    </details>
+  </section>
+  </div>
+</div>
+{% endblock %}

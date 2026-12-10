@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "ui.html" import status_badge %}
+{% block title %}Очередь проверки{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <div class="breadcrumb">Технологи <b>/</b> <a href="{{ url_for('dashboard') }}">Риски доработки</a>{% if filters.batch %} <b>/</b> {{ filters.batch }}{% endif %}</div>
+    <h1>Очередь проверки</h1>
+    <p>{% if filters.batch %}Партия {{ filters.batch }}. {% endif %}Откройте плату, чтобы посмотреть данные АОИ и отметить результат.</p>
+  </div>
+  {% if total %}<a class="button secondary" href="{{ url_for('export_queue', **filters) }}">{{ icon('download', 17) }} Скачать CSV</a>{% endif %}
+</header>
+
+<form class="panel search-panel" method="get">
+  <div class="field search-field"><label for="q">Серийный номер</label><div class="search-input">{{ icon('search', 17) }}<input type="search" id="q" name="q" value="{{ filters.q }}" placeholder="Например, B0323-0001" maxlength="80"></div></div>
+  <div class="field"><label for="batch">Партия</label><select name="batch" id="batch"><option value="">Все партии</option>
+    {% if filters.batch and filters.batch not in source.batches %}<option selected>{{ filters.batch }}</option>{% endif %}
+    {% for batch in source.batches %}<option {% if filters.batch == batch %}selected{% endif %}>{{ batch }}</option>{% endfor %}
+  </select></div>
+  <div class="field"><label for="product">Изделие</label><select name="product" id="product"><option value="">Все изделия</option>
+    {% for product in source.products %}<option {% if filters.product == product %}selected{% endif %}>{{ product }}</option>{% endfor %}
+  </select></div>
+  <div class="field"><label for="status">Статус</label><select name="status" id="status">
+    {% for value, label in [('open','Открытые проверки'),('marked','Все отмеченные'),('pending','К проверке'),('working','В работе'),('reviewed','Проверено'),('all','Все платы'),('normal','Вне очереди')] %}
+      <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select></div>
+  <input type="hidden" name="days" value="{{ filters.days }}">
+  <div class="search-buttons">
+    <button class="button primary" type="submit">Найти {{ icon('next', 16) }}</button>
+    <a class="button quiet" href="{{ url_for('queue') }}">Сбросить</a>
+  </div>
+</form>
+
+<section class="panel register" aria-label="Список плат">
+  <div class="panel-head">
+    <div><h2>Платы <span class="count">{{ total|n }}</span></h2>
+      <p>{% if filters.days %}Срез за {{ filters.days }} дней. {% endif %}Место в общей очереди определяется оценкой модели.</p></div>
+    <div class="queue-tools">
+      {% if filters.status != 'reviewed' %}
+      <a class="text-link" href="{{ url_for('queue', batch=filters.batch, product=filters.product, days=filters.days, status='reviewed') }}">Проверенные {{ icon('next', 14) }}</a>
+      {% else %}
+      <a class="text-link" href="{{ url_for('queue', batch=filters.batch, product=filters.product, days=filters.days, status='open') }}">Открытые проверки {{ icon('next', 14) }}</a>
+      {% endif %}
+      {% if boards %}<span class="muted range">{{ first|n }}–{{ last|n }} из {{ total|n }}</span>{% endif %}
+    </div>
+  </div>
+  {% if boards %}
+  <table class="data-table">
+    <thead><tr><th>Место</th><th>Плата</th><th>Партия</th><th>Изделие</th><th>Балл риска</th><th>Статус</th><th scope="col">Результат осмотра</th><th><span class="sr-only">Действие</span></th></tr></thead>
+    <tbody>
+    {% for board in boards %}
+      <tr>
+        <td data-label="Место" class="muted">{{ board.rank }}</td>
+        <td data-label="Плата" class="identifier"><a href="{{ url_for('passport', serial=board.serial, page=page, **filters) }}">{{ board.serial }}</a></td>
+        <td data-label="Партия">{{ board.batch }}</td>
+        <td data-label="Изделие">{{ board.product }}</td>
+        <td data-label="Балл риска">{{ board.risk|dec(3) }}</td>
+        <td data-label="Статус">{{ status_badge(board.status, status_names) }}</td>
+        <td data-label="Результат осмотра" class="row-outcome">{% if board.outcome %}{{ outcome_names[board.outcome] }}{% else %}–{% endif %}</td>
+        <td class="action-cell"><a class="row-link" href="{{ url_for('passport', serial=board.serial, page=page, **filters) }}" aria-label="Паспорт платы {{ board.serial }}">Паспорт {{ icon('next', 15) }}</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Страницы очереди">
+    {% if page > 1 %}<a class="button secondary" href="{{ url_for('queue', page=page-1, **filters) }}">{{ icon('back', 16) }} Назад</a>{% endif %}
+    <span>Страница {{ page }} из {{ pages }}</span>
+    {% if page < pages %}<a class="button secondary" href="{{ url_for('queue', page=page+1, **filters) }}">Далее {{ icon('next', 16) }}</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="empty">
+    {{ icon('search', 27) }}<h3>Платы не найдены</h3>
+    <p>Измените статус или сбросьте фильтры, чтобы расширить поиск.</p>
+    <a class="button secondary" href="{{ url_for('queue', status='all') }}">Посмотреть все платы {{ icon('next', 16) }}</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Качество прогноза{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <div class="breadcrumb">Технологи <b>/</b> <a href="{{ url_for('dashboard') }}">Риски доработки</a></div>
+    <h1>Качество прогноза</h1>
+    <p>Сколько будущих нарядов попало бы в очередь при одинаковом объёме проверок.</p>
+  </div>
+</header>
+
+<section class="panel evaluation">
+  <div class="panel-head">
+    <div><h2>Сравнение с правилом АОИ</h2><p>Учебная выборка: 3 675 плат, из них 278 с последующим нарядом.</p></div>
+    <nav class="segments" aria-label="Размер учебной очереди">
+      {% for option in (5,10,20) %}<a href="{{ url_for('quality', share=option) }}" {% if share == option %}aria-current="true"{% endif %}>{{ option }}%</a>{% endfor %}
+    </nav>
+  </div>
+  <div class="evaluation-body">
+    <div class="rank-chart">
+      <div class="chart-heading"><strong>Платы с последующим нарядом</strong><span>Из {{ checked|n }} отмеченных</span></div>
+      {% for label, style, score in series %}
+      <div class="bar-row">
+        <span>{{ label }}</span><span class="bar" aria-hidden="true"><i class="{{ style }}" style="--level:{{ (score.found / max_found * 100)|round }}%"></i></span>
+        <strong>{{ score.found }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    <aside class="evaluation-note">
+      <h3>Как читать результат</h3>
+      <p>При одинаковом лимите предпочтителен способ, который выделил больше плат с последующим нарядом.</p>
+      <p>На учебных данных расширенный лес уступает простому правилу при всех трёх лимитах. Выбор для внедрения потребует проверки на реальных партиях.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="panel register" aria-label="Метрики очереди">
+  <div class="panel-head"><div><h2>Метрики очереди</h2><p>Переключатель меняет только этот учебный расчёт. Рабочий список плат остаётся прежним.</p></div></div>
+  <table class="data-table">
+    <thead><tr><th>Способ</th><th>Плат в очереди</th><th>Получили наряд</th><th>Precision</th><th>Recall</th></tr></thead>
+    <tbody>{% for label, style, score in series %}
+      <tr><td class="identifier" data-label="Способ">{{ label }}</td><td data-label="В очереди">{{ score.checked }}</td><td data-label="Наряд">{{ score.found }}</td><td data-label="Precision">{{ score.precision|pct(2) }}</td><td data-label="Recall">{{ score.recall|pct(2) }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  <div class="panel-caption"><strong>Precision</strong> – доля плат с последующим нарядом в очереди. <strong>Recall</strong> – доля всех будущих нарядов, которые попали в очередь.</div>
+</section>
+
+<details class="panel technical">
+  <summary>Все обученные варианты и метрика AP</summary>
+  <p>Average Precision (AP) оценивает ранжирование по всей выборке. По этой метрике для учебного прогноза выбрали случайный лес с 16 признаками.</p>
+  <table class="data-table">
+    <thead><tr><th>Модель</th><th>Набор признаков</th><th>AP</th></tr></thead>
+    <tbody>{% for model in models %}
+      <tr><td class="identifier" data-label="Модель">{{ model['Модель'] }}</td><td data-label="Признаки">{{ model['Признаки'] }}</td><td data-label="AP">{{ model.AP|dec(5) }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</details>
+{% endblock %}
