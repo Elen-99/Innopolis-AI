@@ -1,0 +1,52 @@
+{% macro factors(title, items, tone, empty) -%}
+<div class="factor-group {{ tone }}">
+  <h3>{{ title }}</h3>
+  {% if items %}
+  <ul class="factor-list">
+    {% for item in items %}
+    <li><div><strong>{{ item.label }}</strong><span>{{ item.value }}</span></div><b>{{ item.delta|delta }}</b></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted factor-empty">{{ empty }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+<section class="panel detail why-panel" aria-labelledby="why-title">
+  <div class="detail-heading">
+    <h2 id="why-title">{{ 'Почему плата в очереди' if board.marked else 'Почему плата вне очереди' }}</h2>
+    {% if board.marked %}
+    <a class="text-link review-shortcut" href="#review-title">К осмотру {{ icon('next', 14) }}</a>
+    {% endif %}
+  </div>
+  <p class="why-position">
+    <strong>{{ board.rank|n }}-е место из {{ total_boards|n }}</strong>.
+    {% if board.marked %}Плата попала в первые {{ marked_count|n }} позиций для дополнительной проверки.
+    {% else %}Для дополнительной проверки выбраны первые {{ marked_count|n }} позиций.{% endif %}
+  </p>
+
+  {% if why %}
+  <div class="factor-groups" aria-label="Признаки с наибольшим вкладом">
+    {{ factors("Подняли балл", why.raised, "raised", "Заметных прибавок нет.") }}
+    {{ factors("Снизили балл", why.lowered, "lowered", "Заметных снижений нет.") }}
+  </div>
+  <details class="context contribution-details">
+    <summary>Показать полный расчёт</summary>
+    <p>Начальный балл по учебной истории – <strong>{{ why.baseline|dec(5) }}</strong>. С учётом всех признаков балл платы составил <strong>{{ board.risk|dec(5) }}</strong>.</p>
+    <ul class="factor-list">
+      {% for item in why.details %}
+      <li><div><strong>{{ item.label }}</strong><span>{{ item.value }}</span></div>
+        <b class="{{ 'positive' if item.delta > 0 else 'negative' if item.delta < 0 else 'muted' }}">{{ item.delta|delta }}</b></li>
+      {% endfor %}
+    </ul>
+    <p class="muted">Прибавки и снижения рассчитаны по всем деревьям модели для этой платы. Значения округлены.</p>
+  </details>
+  {% else %}
+    <p class="muted">Для этого прогноза расчёт по отдельным признакам недоступен.</p>
+  {% endif %}
+
+  <div class="inspection-checks">
+    <h3>{{ 'На что обратить внимание' if board.marked else 'Если плата проверяется по маршруту' }}</h3>
+    <ul>{% for check in checks %}<li>{{ check }}</li>{% endfor %}</ul>
+    <p>{{ icon('info', 16) }} <span>Вклад признака показывает, как его учла модель. Причину отклонения определяют при осмотре и по журналу производства.</span></p>
+  </div>
+</section>
