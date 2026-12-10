@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!requirements.txt
+!app.py
+!risk_data.py
+!risk_explanation.py
+!data/
+!data/**
+!templates/
+!templates/**
+!static/
+!static/**

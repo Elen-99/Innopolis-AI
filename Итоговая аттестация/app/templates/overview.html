@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Обзор рисков{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <div class="breadcrumb">Технологи <b>/</b> Риски доработки</div>
+    <h1>Обзор рисков</h1>
+    <p>Партии и платы, которым стоит уделить внимание после первого цикла АОИ.</p>
+  </div>
+  <a class="button primary" href="{{ url_for('queue', days=filters.days, product=filters.product, status='open') }}">Открыть очередь {{ icon('next', 17) }}</a>
+</header>
+
+<div class="overview-grid">
+
+
+<div class="period-toolbar">
+  <span class="period">{{ icon('calendar', 16) }} Срез прогноза: {{ first.strftime('%d.%m.%Y') }} – {{ source.last.strftime('%d.%m.%Y') }}</span>
+  <form method="get" class="period-form" aria-label="Фильтры обзора">
+    <label class="sr-only" for="days">Период прогноза</label>
+    <select name="days" id="days">
+      <option value="0" {% if filters.days == 0 %}selected{% endif %}>Весь период</option>
+      <option value="7" {% if filters.days == 7 %}selected{% endif %}>Последние 7 дней</option>
+      <option value="14" {% if filters.days == 14 %}selected{% endif %}>Последние 14 дней</option>
+    </select>
+    <label class="sr-only" for="product">Изделие</label>
+    <select name="product" id="product">
+      <option value="">Все изделия</option>
+      {% for product in source.products %}<option {% if filters.product == product %}selected{% endif %}>{{ product }}</option>{% endfor %}
+    </select>
+    <button class="button secondary" type="submit">{{ icon('filter', 16) }} Применить</button>
+    {% if filters.days or filters.product %}<a class="button quiet" href="{{ url_for('dashboard') }}">Сбросить</a>{% endif %}
+  </form>
+</div>
+
+<section class="focus-grid" aria-label="Сигналы по партиям">
+  {% if featured %}
+  <article class="panel focus">
+    <div class="focus-top"><span class="flag"><span></span>Требует внимания</span><span class="muted">{{ featured.product }}</span></div>
+    <div class="focus-main">
+      <div><h2>Партия {{ featured.batch }}</h2><p>{{ featured.marked }} из {{ featured.total }} оценённых плат отмечены для проверки.</p></div>
+      <strong class="share-value">{{ featured.share|pct(0) }}</strong>
+    </div>
+    <div class="threshold" style="--level:{{ (100 * featured.share)|round(1) }}%;--threshold:{{ signal_share }}%" aria-hidden="true"><span></span><i></i></div>
+    <div class="track-label"><span>Доля отмеченных</span><span>Учебный порог {{ signal_share }}%</span></div>
+    <div class="focus-footer">
+      <div class="focus-progress">
+        <span>{{ icon('clock', 16) }} Открытых проверок: <strong>{{ featured.open }}</strong></span>
+        {% if featured.reviewed %}
+        <a class="text-link" href="{{ url_for('queue', batch=featured.batch, days=filters.days, product=filters.product, status='reviewed') }}">Проверено: {{ featured.reviewed }} {{ icon('next', 14) }}</a>
+        {% endif %}
+      </div>
+      <a class="button primary" href="{{ url_for('queue', batch=featured.batch, days=filters.days, product=filters.product, status='open') }}">Открыть партию {{ icon('next', 16) }}</a>
+    </div>
+  </article>
+  {% else %}
+  <article class="panel focus empty-focus">
+    <span class="stat-icon">{{ icon('check', 22) }}</span>
+    <h2>Нет активных сигналов</h2>
+    <p>В этом срезе нет партий с открытыми проверками по сигналу.</p>
+    <a class="button secondary" href="{{ url_for('queue', days=filters.days, product=filters.product, status='marked') }}">Посмотреть отмеченные платы {{ icon('next', 16) }}</a>
+  </article>
+  {% endif %}
+
+  <aside class="panel explanation">
+    <div class="explanation-title">{{ icon('signal', 21) }}<h2>Почему появился сигнал</h2></div>
+    <p>Модель даёт каждой плате оценку риска. Платы с верхними оценками попадают в очередь.</p>
+    <div class="condition"><strong>≥ {{ signal_share }}%</strong><span>отмеченных среди оценённых плат партии</span></div>
+    <p class="muted">Учитываются партии от {{ signal_min_boards }} плат, где отмечено не меньше {{ signal_min_marked }}. Сигнал предлагает проверить платы в первую очередь.</p>
+    <a class="text-link" href="{{ url_for('guide') }}#signal">Что делать при сигнале {{ icon('next', 15) }}</a>
+  </aside>
+</section>
+
+<section class="stats" aria-label="Сводка прогноза">
+  <div class="stat"><span class="stat-icon">{{ icon('layers', 19) }}</span><div><span class="stat-label">Плат оценено</span><strong>{{ board_count|n }}</strong></div></div>
+  <div class="stat"><span class="stat-icon">{{ icon('queue', 19) }}</span><div><span class="stat-label">Отмечено моделью</span><strong>{{ marked_count|n }}</strong></div></div>
+  <div class="stat"><span class="stat-icon">{{ icon('clock', 19) }}</span><div><span class="stat-label">Открытых проверок</span><strong>{{ open_count|n }}</strong></div></div>
+  <div class="stat"><span class="stat-icon signal-ink">{{ icon('signal', 19) }}</span><div><span class="stat-label">Партий с активным сигналом</span><strong class="accent">{{ active_count|n }}</strong></div></div>
+</section>
+</div>
+
+<section class="panel register" id="signals" aria-labelledby="signals-title">
+  <div class="panel-head"><div><h2 id="signals-title">Партии с сигналом</h2><p>Сначала партии, где больше открытых проверок</p></div><span class="count">{{ signals|length }}</span></div>
+  {% if signals %}
+  <table class="data-table">
+    <thead><tr><th>Партия</th><th>Изделие</th><th>Отмечено</th><th>Доля</th><th>Открыто</th><th><span class="sr-only">Действие</span></th></tr></thead>
+    <tbody>
+      {% for group in signals %}
+      <tr>
+        <td data-label="Партия" class="identifier"><a href="{{ url_for('queue', batch=group.batch, days=filters.days, product=filters.product, status='marked') }}">{{ group.batch }}</a></td>
+        <td data-label="Изделие">{{ group.product }}</td>
+        <td data-label="Отмечено">{{ group.marked }} <span class="muted">из {{ group.total }}</span></td>
+        <td data-label="Доля"><span class="flag small">{{ group.share|pct(0) }}</span></td>
+        <td data-label="Открыто">{{ group.open }}</td>
+        <td class="action-cell"><a class="row-link" href="{{ url_for('queue', batch=group.batch, days=filters.days, product=filters.product, status='marked') }}" aria-label="Список плат партии {{ group.batch }}">Список плат {{ icon('next', 15) }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">{{ icon('signal', 24) }}<p>В выбранном срезе нет партий, достигших порога.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
