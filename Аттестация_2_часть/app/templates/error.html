@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="panel empty error-page">
+  {{ icon('info', 32) }}<h1>{{ title }}</h1><p>{{ details }}</p>
+  <a href="{{ url_for('queue') }}" class="button primary">Открыть очередь {{ icon('next', 17) }}</a>
+</section>
+{% endblock %}
